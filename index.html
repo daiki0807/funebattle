@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>船バトル - 自分だけの帆船でCPUと戦う</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⛵</text></svg>">
+</head>
+<body>
+<div id="app">
+  <canvas id="c"></canvas>
+
+  <!-- 読み込み -->
+  <div id="loading">
+    <div class="anchor">⚓</div>
+    <div class="ltext">出港の準備をしています…</div>
+    <div class="lbar"><i></i></div>
+  </div>
+
+  <!-- タイトル -->
+  <section class="screen" id="scr-title" hidden>
+    <div class="title-wrap">
+      <div class="title-badge">⚓ AGE OF SAIL</div>
+      <h1>船バトル</h1>
+      <p class="sub">自分だけの帆船を造って、海の上で撃ち合う。</p>
+      <div class="title-btns">
+        <button class="btn primary big" id="btn-toEditor">造船所へ入る</button>
+        <button class="btn ghost" id="btn-help">あそびかた</button>
+      </div>
+      <p class="hint-small">最後に造った船は自動で保存されます</p>
+    </div>
+  </section>
+
+  <!-- 造船所 -->
+  <section class="screen editor" id="scr-editor" hidden>
+    <div class="ed-top">
+      <button class="btn tiny ghost" id="btn-backTitle">← もどる</button>
+      <div class="ed-title">⚒ 造 船 所</div>
+      <div class="ed-name">
+        <label>船名</label>
+        <input id="shipName" maxlength="14" spellcheck="false">
+      </div>
+    </div>
+
+    <div class="ed-panel ed-left">
+      <div class="tabs" id="ed-tabs"></div>
+      <div class="tab-body" id="ed-body"></div>
+    </div>
+
+    <div class="ed-panel ed-right">
+      <div class="panel-h">性能</div>
+      <div id="statList"></div>
+      <div class="load-box">
+        <div class="load-h">積載バランス <span id="loadVal"></span></div>
+        <div class="load-bar"><i id="loadFill"></i><b></b></div>
+        <div class="load-note" id="loadNote"></div>
+      </div>
+      <div class="spec-grid" id="specGrid"></div>
+    </div>
+
+    <div class="ed-bottom">
+      <button class="btn ghost" id="btn-random">🎲 おまかせ</button>
+      <button class="btn primary big" id="btn-toSetup">この船で出航する →</button>
+    </div>
+    <div class="ed-rotate-hint">ドラッグで船を回せます / ホイールで拡大</div>
+  </section>
+
+  <!-- 出撃設定 -->
+  <section class="screen" id="scr-setup" hidden>
+    <div class="setup-wrap">
+      <h2>出 撃 準 備</h2>
+
+      <div class="setup-block">
+        <div class="setup-h">敵の強さ</div>
+        <div class="card-row" id="diffCards"></div>
+      </div>
+
+      <div class="setup-block">
+        <div class="setup-h">海域と天候</div>
+        <div class="card-row" id="weatherCards"></div>
+      </div>
+
+      <div class="setup-btns">
+        <button class="btn ghost" id="btn-backEditor">← 造船所へ</button>
+        <button class="btn primary big" id="btn-battle">戦闘開始</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 戦闘HUD -->
+  <div id="hud" hidden>
+    <div class="hud-top">
+      <div class="enemy-bar">
+        <div class="eb-row">
+          <span class="eb-tag" id="enemyTag">NORMAL</span>
+          <span class="eb-name" id="enemyName">敵艦</span>
+          <span class="eb-hp" id="enemyHpText">100%</span>
+        </div>
+        <div class="bar big"><i id="enemyHp"></i></div>
+        <div class="eb-sys">
+          <span class="sys-chip" id="enemySail">帆 100%</span>
+          <span class="sys-chip" id="enemyRudder">舵 100%</span>
+          <span class="sys-chip ammo" id="enemyAmmo">実弾</span>
+        </div>
+      </div>
+      <div class="dist-chip"><span id="distText">0</span><small>m</small></div>
+    </div>
+
+    <div class="hud-left">
+      <div class="my-name" id="myName">船</div>
+      <div class="bar big hp"><i id="myHp"></i></div>
+      <div class="my-sub"><span id="myHpText">100 / 100</span></div>
+      <div class="sys-row">
+        <div class="sys"><em>帆</em><div class="bar"><i id="mySail"></i></div></div>
+        <div class="sys"><em>舵</em><div class="bar"><i id="myRudder"></i></div></div>
+      </div>
+
+      <div class="gauge-row">
+        <div class="gauge">
+          <div class="g-label">速力</div>
+          <div class="notches" id="notches"><b></b><b></b><b></b><b></b></div>
+          <div class="g-val" id="speedText">停船</div>
+        </div>
+        <div class="gauge">
+          <div class="g-label">舵</div>
+          <div class="rudder"><i id="rudderNeedle"></i><span></span></div>
+        </div>
+      </div>
+
+      <div class="wind-box">
+        <canvas id="windDial" width="132" height="132"></canvas>
+        <div class="wind-info">
+          <div class="g-label">風 と 帆</div>
+          <div class="w-pos" id="windPos">横 風</div>
+          <div class="w-eff" id="windEff">帆の効き ×1.00</div>
+          <div class="w-hint" id="windHint">外周のふくらみが速く走れる向き</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="ammo-sel" id="ammoSel"></div>
+
+    <div class="hud-bottom">
+      <div class="broadside" id="bsL">
+        <div class="bs-key">Q</div>
+        <div class="bs-body">
+          <div class="bs-t">左舷斉射</div>
+          <div class="bar"><i></i></div>
+        </div>
+      </div>
+      <div class="fire-both" id="bsB"><span>SPACE</span>両舷</div>
+      <div class="broadside right" id="bsR">
+        <div class="bs-body">
+          <div class="bs-t">右舷斉射</div>
+          <div class="bar"><i></i></div>
+        </div>
+        <div class="bs-key">E</div>
+      </div>
+    </div>
+
+    <div class="hud-right">
+      <canvas id="radar" width="320" height="320"></canvas>
+      <div class="radar-cap">戦域図</div>
+    </div>
+
+    <div class="hud-keys" id="hudKeys">
+      <b>W/S</b>速力 <b>A/D</b>舵 <b>Q/E</b>斉射 <b>1/2/3</b>弾種 <b>C</b>視点 <b>ESC</b>中断
+    </div>
+
+    <!-- モバイル操作 -->
+    <div class="touch" id="touchCtl" hidden>
+      <div class="tpad">
+        <button data-k="thrUp">▲</button>
+        <div class="trow">
+          <button data-k="left">◀</button>
+          <button data-k="right">▶</button>
+        </div>
+        <button data-k="thrDn">▼</button>
+      </div>
+      <div class="tfire">
+        <button data-k="ammo" class="tammo">弾種<b id="tAmmo">実弾</b></button>
+        <button data-k="fireL">左舷<i id="tfL"></i></button>
+        <button data-k="fireR">右舷<i id="tfR"></i></button>
+      </div>
+    </div>
+
+    <div id="warnBanner" hidden>⚠ 戦域を離れています — 引き返せ！</div>
+    <div id="hitFlash"></div>
+    <div id="rakeMsg" hidden></div>
+    <div id="sysMsg" hidden></div>
+    <div id="killMsg" hidden></div>
+  </div>
+
+  <!-- 結果 -->
+  <section class="screen" id="scr-result" hidden>
+    <div class="result-wrap">
+      <div class="res-title" id="resTitle">勝 利</div>
+      <div class="res-sub" id="resSub"></div>
+      <div class="res-stats" id="resStats"></div>
+      <div class="res-btns">
+        <button class="btn primary" id="btn-again">もう一度たたかう</button>
+        <button class="btn ghost" id="btn-refit">船を改造する</button>
+        <button class="btn ghost" id="btn-title">タイトルへ</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- あそびかた -->
+  <section class="screen overlay" id="scr-help" hidden>
+    <div class="help-wrap">
+      <h2>あそびかた</h2>
+      <div class="help-grid">
+        <div class="help-card">
+          <h3>① 船をつくる</h3>
+          <p>船体・砲・帆・装甲を選びます。<b>大きい砲ほど強いが重い</b>ので、船足と旋回が鈍ります。速さを取るか、火力を取るかが腕の見せどころ。</p>
+        </div>
+        <div class="help-card">
+          <h3>② 舷を向ける</h3>
+          <p>大砲は<b>船の横（左舷・右舷）にしか撃てません</b>。敵に船の横腹を向けて斉射するのが帆船戦の基本です。</p>
+        </div>
+        <div class="help-card">
+          <h3>③ 距離をはかる</h3>
+          <p>敵を囲む輪が<span class="ok">緑</span>なら射程内で角度も良好。<span class="warn">黄</span>は角度が浅い、<span class="ng">赤</span>は射程外です。</p>
+        </div>
+        <div class="help-card">
+          <h3>④ 舵は速度が命</h3>
+          <p>止まっていると舵が効きません。速度を保ったまま回り込みましょう。旋回中は船が傾き、狙いもぶれます。</p>
+        </div>
+        <div class="help-card">
+          <h3>⑤ 風を読む</h3>
+          <p>帆船は<b>風上へはほとんど進めません</b>。画面左下の風配図で、外側にふくらんでいる向きが速く走れる向きです。<b>撃てる向き</b>と<b>走れる向き</b>のせめぎ合いが勝負どころ。大檣帆装ほど風に振り回されます。</p>
+        </div>
+        <div class="help-card">
+          <h3>⑥ 縦射をねらう</h3>
+          <p>敵の<b>船尾（真後ろ）から船体を縦に貫く</b>と、ダメージが最大2.5倍になります。逆に自分の船首・船尾を敵の舷側にさらすのは厳禁。回り込んで背中を取りましょう。</p>
+        </div>
+        <div class="help-card">
+          <h3>⑦ 帆・舵・船体</h3>
+          <p>損傷は3か所に分かれます。<b>帆</b>が裂けると遅くなり、<b>舵</b>が壊れると曲がりにくくなります。舵は<b>船尾に当てる</b>と壊れます。<b>船体</b>の耐久が0になると沈みます。帆と舵は乗組員が少しずつ直します。</p>
+        </div>
+        <div class="help-card">
+          <h3>⑧ 弾を使い分ける</h3>
+          <p><b>実弾</b>は船体を砕くふつうの弾。<b>鎖弾</b>は帆を裂いて足を止めます（射程は4分の3）。<b>散弾</b>は射程が半分ですが、至近距離ならいちばん痛い。弾を替えると装填しなおしになります。</p>
+        </div>
+      </div>
+      <div class="key-table">
+        <div><b>W / S</b><span>速力を上げる / 下げる（4段階）</span></div>
+        <div><b>A / D</b><span>取り舵 / 面舵</span></div>
+        <div><b>Q / E</b><span>左舷斉射 / 右舷斉射</span></div>
+        <div><b>SPACE</b><span>両舷斉射</span></div>
+        <div><b>1 / 2 / 3</b><span>弾種（実弾 / 鎖弾 / 散弾）。R で順に切りかえ</span></div>
+        <div><b>C</b><span>視点切りかえ（追尾／上空／自由）</span></div>
+        <div><b>マウス</b><span>ドラッグで見回す / ホイールでズーム</span></div>
+        <div><b>ESC</b><span>中断メニュー</span></div>
+      </div>
+      <button class="btn primary" id="btn-helpClose">とじる</button>
+    </div>
+  </section>
+
+  <!-- 中断 -->
+  <section class="screen overlay" id="scr-pause" hidden>
+    <div class="pause-wrap">
+      <h2>中 断</h2>
+      <button class="btn primary" id="btn-resume">戦闘にもどる</button>
+      <button class="btn ghost" id="btn-giveup">降参してタイトルへ</button>
+    </div>
+  </section>
+
+  <button id="btn-sound" title="音のオン・オフ">🔊</button>
+</div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
